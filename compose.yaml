@@ -1,0 +1,29 @@
+services:
+  velbus-tcp:
+    image: velbus-tcp:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: velbus-tcp
+    restart: unless-stopped
+    init: true
+
+    ports:
+      - "27015:27015/tcp"
+
+    devices:
+      - /dev/serial/by-id/usb-Velleman_Group_VMBUSB_Velbus_USB_interface_207F39585542-if00:/dev/velbus
+
+    volumes:
+      - ./config:/config:ro
+
+    environment:
+      TZ: Europe/Brussels
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
