@@ -1,6 +1,6 @@
 services:
   velbus-tcp:
-    image: velbus-tcp:local
+    image: ghcr.io/anivia-bv/python-velbustcp:latest
     build:
       context: .
       dockerfile: Dockerfile
