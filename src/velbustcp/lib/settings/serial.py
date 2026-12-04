@@ -8,6 +8,7 @@ class SerialSettings():
 
     port: str = ""
     autodiscover: bool = True
+    temperature_autodiscover: bool = False
     temperature_addresses: Tuple[int, ...] = ()
     temperature_interval_seconds: int = DEFAULT_TEMPERATURE_POLL_INTERVAL_SECONDS
 
@@ -27,6 +28,8 @@ class SerialSettings():
             polling = settings_dict["temperature_polling"]
             if not isinstance(polling, dict):
                 raise ValueError("temperature_polling must be an object")
+
+            settings.temperature_autodiscover = str2bool(polling.get("autodiscover", "addresses" not in polling))
 
             interval = polling.get("interval_seconds", settings.temperature_interval_seconds)
             if type(interval) is not int or interval < 1:

@@ -26,6 +26,8 @@ class WriterThread:
     async def queue(self, packet: bytearray, relay: bool = True):
         """Add a packet to the send buffer and notify the writer thread."""
         async with self.__buffer_condition:
+            if not self.alive:
+                return
             item = (packet, relay)
             if not relay and item in self.__send_buffer:
                 return

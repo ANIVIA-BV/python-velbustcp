@@ -18,19 +18,26 @@ to the `serial` section of your settings file:
 {
   "serial": {
     "temperature_polling": {
-      "addresses": ["0x12", "0x2A"],
       "interval_seconds": 300
     }
   }
 }
 ```
 
-Replace the example addresses with the **module addresses** shown in VelbusLink.
-Addresses can be hexadecimal strings with a `0x` prefix or decimal numbers.
-Keep `"relay": true` on the TCP connection used by Home Assistant.
+With no `addresses` list, discovery is enabled by default. The bridge builds
+the list from module type responses on your bus and probes unknown addresses
+once at serial startup or reconnect. The scan can take about 30 seconds on an
+idle bus. Known temperature-capable modules are polled as soon as they are
+found. Later polling rounds do not rescan the bus.
 
-The bridge requests a reading when the serial bus starts or reconnects, when
-a relay client connects and is authorized, and then at the configured interval.
-The requests leave temperature setpoints and automatic reporting settings
-untouched. Polling is disabled by default; if you supply addresses and omit
-`interval_seconds`, the interval is five minutes.
+To select modules manually, omit `autodiscover` and set
+`"addresses": ["0x12", "0x2A"]` using the **module addresses** in VelbusLink.
+Addresses can be hexadecimal strings with a `0x` prefix or decimal numbers.
+Set `"autodiscover": true` alongside `addresses` to combine both modes, for
+example to include a module type that the bridge does not yet recognize.
+
+The bridge refreshes known readings when a relay client connects and is
+authorized, and at the configured interval. Keep `"relay": true` on the TCP
+connection used by Home Assistant. The requests leave setpoints and automatic
+reporting settings untouched. Polling is disabled unless discovery is enabled
+or addresses are supplied. The default interval is five minutes.

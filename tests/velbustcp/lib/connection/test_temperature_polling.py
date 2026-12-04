@@ -1,7 +1,11 @@
 import asyncio
 
 from velbustcp.__main__ import Main
+from velbustcp.lib import consts
+from velbustcp.lib.connection.serial.bus import Bus
 from velbustcp.lib.settings import settings
+from velbustcp.lib.settings.serial import SerialSettings
+from velbustcp.lib.signals import on_bus_send
 
 
 REQUESTS = (
@@ -93,3 +97,66 @@ async def test_temperature_polling_from_serial_to_tcp(mocker, monkeypatch):
         await app.stop()
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
+
+
+async def test_discovers_temperature_modules_and_only_scans_once(mocker, monkeypatch):
+    writes = asyncio.Queue()
+    # 0x2A is known from another client's scan; 0x0D and 0x0E answer our own probes.
+    passive_response = bytes.fromhex("0f fb 2a 08 ff 51 00 01 00 19 18 00 42 04")
+    temperature_response = bytes.fromhex("0f fb 0d 08 ff 4f 00 02 00 19 18 00 60 04")
+    relay_response = bytes.fromhex("0f fb 0e 04 ff 02 19 18 b2 04")
+    temperature_requests = {
+        bytes.fromhex("0f fb 0d 01 e5 03 04"),
+        bytes.fromhex("0f fb 2a 01 e5 e6 04"),
+    }
+
+    async def open_serial(loop, protocol_factory, **options):
+        transport = mocker.Mock()
+        protocol = protocol_factory()
+        protocol.connection_made(transport)
+
+        def write(data):
+            writes.put_nowait(bytes(data))
+            if data[3] != 0x40:
+                return
+            if data[2] == 1:
+                protocol.data_received(passive_response)
+            if data[2] == 0x0D:
+                protocol.data_received(temperature_response + temperature_response)
+            if data[2] == 0x0E:
+                protocol.data_received(relay_response)
+
+        transport.write.side_effect = write
+        return transport, protocol
+
+    mocker.patch("serial_asyncio_fast.create_serial_connection", side_effect=open_serial)
+    monkeypatch.setattr(consts, "TEMPERATURE_DISCOVERY_SCAN_DELAY", 0)
+    monkeypatch.setattr(consts, "SEND_DELAY", 0)
+    bus = Bus(SerialSettings.parse({
+        "autodiscover": False,
+        "port": "simulated",
+        "temperature_polling": {"interval_seconds": 1},
+    }))
+    relayed = mocker.Mock()
+    with on_bus_send.connected_to(relayed):
+        task = asyncio.create_task(bus.ensure())
+        try:
+            first_round = set()
+            scanned = []
+            while len(scanned) < 253 or first_round != temperature_requests:
+                packet = await asyncio.wait_for(writes.get(), TIMEOUT)
+                if packet[3] == 0x40:
+                    scanned.append(packet[2])
+                    assert len(scanned) <= 253
+                else:
+                    assert packet in temperature_requests and packet not in first_round
+                    first_round.add(packet)
+            assert scanned == [address for address in range(1, 0xFF) if address != 0x2A]
+
+            next_round = {await asyncio.wait_for(writes.get(), TIMEOUT) for _ in temperature_requests}
+            assert next_round == temperature_requests
+            assert writes.empty()
+            relayed.assert_not_called()
+        finally:
+            await bus.stop()
+            await asyncio.wait_for(task, TIMEOUT)
