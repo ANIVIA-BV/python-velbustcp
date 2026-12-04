@@ -123,7 +123,8 @@ class Bus:
             await asyncio.sleep(self.__options.temperature_interval_seconds)
 
     async def __request_temperature(self, writer: WriterThread, address: int) -> None:
-        await self.__queue_request(writer, consts.PRIORITY_LOW, address, 0x01, bytes([consts.COMMAND_SENSOR_TEMPERATURE_REQUEST]))
+        data = bytes([consts.COMMAND_SENSOR_TEMPERATURE_REQUEST, consts.TEMPERATURE_AUTOSEND_NO_CHANGE])
+        await self.__queue_request(writer, consts.PRIORITY_LOW, address, len(data), data)
 
     async def __queue_request(self, writer: WriterThread, priority: int, address: int, flags: int, data: bytes = b"") -> None:
         packet = bytearray([consts.STX, priority, address, flags, *data])

@@ -9,8 +9,8 @@ from velbustcp.lib.signals import on_bus_send
 
 
 REQUESTS = (
-    bytes.fromhex("0f fb 12 01 e5 fe 04"),
-    bytes.fromhex("0f fb 2a 01 e5 e6 04"),
+    bytes.fromhex("0f fb 12 02 e5 00 fd 04"),
+    bytes.fromhex("0f fb 2a 02 e5 00 e5 04"),
 )
 READINGS = (
     bytes.fromhex("0f fb 12 07 e6 04 40 00 00 00 00 b3 04"),
@@ -106,8 +106,8 @@ async def test_discovers_temperature_modules_and_only_scans_once(mocker, monkeyp
     temperature_response = bytes.fromhex("0f fb 0d 08 ff 4f 00 02 00 19 18 00 60 04")
     relay_response = bytes.fromhex("0f fb 0e 04 ff 02 19 18 b2 04")
     temperature_requests = {
-        bytes.fromhex("0f fb 0d 01 e5 03 04"),
-        bytes.fromhex("0f fb 2a 01 e5 e6 04"),
+        bytes.fromhex("0f fb 0d 02 e5 00 02 04"),
+        bytes.fromhex("0f fb 2a 02 e5 00 e5 04"),
     }
 
     async def open_serial(loop, protocol_factory, **options):
