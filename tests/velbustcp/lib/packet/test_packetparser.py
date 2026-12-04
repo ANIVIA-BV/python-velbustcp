@@ -58,3 +58,16 @@ def test_feed(data, expected_result):
         assert expected_result == packet
     else:
         assert len(packets) == 0
+
+
+@pytest.mark.parametrize("split", [
+    4,
+    pytest.param(21, marks=pytest.mark.xfail(
+        strict=True, raises=AssertionError,
+        reason="The parser checks the encoded CAN FD length before the full frame is buffered",
+    )),
+])
+def test_fragmented_canfd_packet(split):
+    parser = PacketParser()
+    assert parser.feed(canfd_acceptance_packet[:split]) == []
+    assert parser.feed(canfd_acceptance_packet[split:]) == [canfd_acceptance_packet]

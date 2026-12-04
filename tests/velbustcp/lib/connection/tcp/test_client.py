@@ -10,7 +10,7 @@ def get_mock_connection(mocker: MockerFixture):
     """Creates a mock ClientConnection with mocked reader and writer."""
     connection = mocker.Mock(spec=ClientConnection)
     connection.reader = mocker.AsyncMock()
-    connection.writer = mocker.AsyncMock()
+    connection.writer = mocker.Mock(spec=asyncio.StreamWriter)
     connection.writer.get_extra_info = mocker.Mock(return_value="mock")
     return connection
 
@@ -27,6 +27,33 @@ def test_defaults(mocker: MockerFixture):
 
     # Check if not active
     assert not client.is_active()
+
+
+async def test_start_does_not_restart_an_active_client(mocker: MockerFixture):
+    conn = get_mock_connection(mocker)
+    conn.should_authorize = False
+    reader_started = asyncio.Event()
+    finish_read = asyncio.Event()
+
+    async def read(_size):
+        reader_started.set()
+        await finish_read.wait()
+        return b""
+
+    conn.reader.read.side_effect = read
+    client = Client(conn)
+    task = asyncio.create_task(client.start())
+    try:
+        await asyncio.wait_for(reader_started.wait(), 3)
+        await asyncio.wait_for(client.start(), 3)
+        assert client.is_active()
+        conn.reader.read.assert_awaited_once_with(1024)
+    finally:
+        finish_read.set()
+        await asyncio.wait_for(task, 3)
+
+    assert not client.is_active()
+    conn.writer.close.assert_called_once()
 
 
 @pytest.mark.asyncio
