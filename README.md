@@ -1,6 +1,6 @@
 # python-velbustcp
 
-![Tests](https://github.com/velbus/python-velbustcp/actions/workflows/tests.yaml/badge.svg)
+![Tests and container image](https://github.com/ANIVIA-BV/python-velbustcp/actions/workflows/tests.yaml/badge.svg)
 
 Python application that bridges a Velbus installation with TCP
 
@@ -41,3 +41,19 @@ authorized, and at the configured interval. Keep `"relay": true` on the TCP
 connection used by Home Assistant. The requests leave setpoints and automatic
 reporting settings untouched. Polling is disabled unless discovery is enabled
 or addresses are supplied. The default interval is five minutes.
+
+## Docker image
+
+GitHub Actions runs the tests and builds the image for Linux `amd64`, `arm64`
+and `arm/v7` (including 32-bit Raspberry Pi OS on supported models). Successful
+pushes to `master` publish `latest` and a tag with the full commit SHA:
+
+```bash
+docker pull ghcr.io/anivia-bv/python-velbustcp:latest
+```
+
+To use it in your local `compose.yaml`, set `image` to
+`ghcr.io/anivia-bv/python-velbustcp:latest` and remove the `build` block. Keep
+your device mapping and config mount, then run `docker compose pull` followed
+by `docker compose up -d`. If the GHCR package is private, sign in with a
+GitHub token that has `read:packages` and access to the package.
