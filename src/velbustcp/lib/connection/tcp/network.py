@@ -1,7 +1,7 @@
 import asyncio
 import ssl
 import logging
-from typing import List, Optional
+from typing import Awaitable, Callable, List, Optional
 from velbustcp.lib.connection.tcp.client import Client
 from velbustcp.lib.connection.tcp.clientconnection import ClientConnection
 from velbustcp.lib.settings.network import NetworkSettings
@@ -10,7 +10,9 @@ from velbustcp.lib.signals import on_client_close
 
 class Network:
 
-    def __init__(self, options: NetworkSettings):
+    def __init__(
+        self, options: NetworkSettings, request_interface_status: Optional[Callable[[], Awaitable[None]]] = None
+    ):
         """Initialises a TCP network.
 
         Args:
@@ -20,6 +22,7 @@ class Network:
         self.__logger: logging.Logger = logging.getLogger("__main__." + __name__)
         self.__clients: List[Client] = []
         self.__options: NetworkSettings = options
+        self.__request_interface_status = request_interface_status
         self.__context: Optional[ssl.SSLContext] = None
         self.__server: Optional[asyncio.AbstractServer] = None
         self.__is_active: bool = False  # New field to track server state
@@ -90,7 +93,10 @@ class Network:
         connection.should_authorize = self.__options.auth
         connection.authorization_key = self.__options.auth_key
 
-        client = Client(connection)
+        request_status = None
+        if self.__options.request_interface_status and self.__options.relay:
+            request_status = self.__request_interface_status
+        client = Client(connection, request_status)
         self.__clients.append(client)
         await client.start()
 

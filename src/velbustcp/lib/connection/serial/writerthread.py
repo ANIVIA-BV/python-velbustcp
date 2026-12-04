@@ -1,6 +1,6 @@
 import asyncio
 from collections import deque
-from typing import Deque
+from typing import Deque, Tuple
 import logging
 
 from velbustcp.lib import consts
@@ -12,7 +12,7 @@ class WriterThread:
         self.alive: bool = True
         self.__serial = serial_instance
         self.__logger = logging.getLogger("__main__." + __name__)
-        self.__send_buffer: Deque[bytearray] = deque()
+        self.__send_buffer: Deque[Tuple[bytearray, bool]] = deque()
         self.__serial_lock = asyncio.Lock()
         self.__buffer_condition = asyncio.Condition()
         self.__locked = False
@@ -23,10 +23,13 @@ class WriterThread:
         async with self.__buffer_condition:
             self.__buffer_condition.notify_all()  # Wake up the run loop if waiting
 
-    async def queue(self, packet: bytearray):
+    async def queue(self, packet: bytearray, relay: bool = True):
         """Add a packet to the send buffer and notify the writer thread."""
         async with self.__buffer_condition:
-            self.__send_buffer.append(packet)
+            item = (packet, relay)
+            if not relay and item in self.__send_buffer:
+                return
+            self.__send_buffer.append(item)
             self.__buffer_condition.notify()  # Notify the writer thread that a packet is available
 
     async def run(self):
@@ -41,7 +44,7 @@ class WriterThread:
                     await self.__buffer_condition.wait_for(lambda: self.__send_buffer and not self.__locked)
 
                 # Get the next packet to send
-                packet = self.__send_buffer.popleft()
+                packet, relay = self.__send_buffer.popleft()
 
                 # Enforce the send delay
                 delta_time = loop.time() - last_send_time
@@ -54,7 +57,8 @@ class WriterThread:
                             self.__logger.debug("[BUS OUT] %s", " ".join(hex(x) for x in packet))
 
                         self.__serial.write(packet)
-                        on_bus_send.send(self, packet=packet)
+                        if relay:
+                            on_bus_send.send(self, packet=packet)
                     except Exception as e:
                         self.__logger.exception(e)
 

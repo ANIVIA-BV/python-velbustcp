@@ -7,6 +7,7 @@ from velbustcp.lib.util.util import str2bool
 class NetworkSettings():
 
     relay: bool = True
+    request_interface_status: bool = False
     host: str = "0.0.0.0"
     port: int = 27015
     ssl: bool = False
@@ -42,6 +43,9 @@ class NetworkSettings():
         # Relay
         if "relay" in settings_dict:
             settings.relay = str2bool(settings_dict["relay"])
+
+        if "request_interface_status" in settings_dict:
+            settings.request_interface_status = str2bool(settings_dict["request_interface_status"])
 
         # SSL
         if "ssl" in settings_dict:

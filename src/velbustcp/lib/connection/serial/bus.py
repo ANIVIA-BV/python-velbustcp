@@ -1,7 +1,9 @@
 import asyncio
 import serial_asyncio_fast
 import logging
+from velbustcp.lib import consts
 from velbustcp.lib.packet.handlers.busstatus import BusStatus
+from velbustcp.lib.packet.packetparser import PacketParser
 from velbustcp.lib.settings.serial import SerialSettings
 from velbustcp.lib.connection.serial.factory import set_serial_settings, find_port
 from velbustcp.lib.connection.serial.serialprotocol import VelbusSerialProtocol
@@ -81,6 +83,15 @@ class Bus:
         """Queues a packet to be sent on the serial connection."""
         if self.is_active():
             await self.__writer.queue(packet)
+
+    async def request_interface_status(self) -> None:
+        """Ask the serial interface for its current bus status without echoing the request."""
+        if not self.is_active():
+            return
+
+        packet = bytearray([consts.STX, consts.PRIORITY_HIGH, 0x00, 0x01, consts.COMMAND_INTERFACE_STATUS_REQUEST])
+        packet.extend([PacketParser.checksum(packet), consts.ETX])
+        await self.__writer.queue(packet, relay=False)
 
     def handle_on_bus_receive(self, sender, **kwargs):
         old_state = self.__bus_status.alive

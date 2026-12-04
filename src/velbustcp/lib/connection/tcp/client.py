@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from typing import Any, List
+from typing import Any, Awaitable, Callable, List, Optional
 
 from velbustcp.lib.connection.tcp.clientconnection import ClientConnection
 from velbustcp.lib.packet.packetparser import PacketParser
@@ -9,7 +9,9 @@ from velbustcp.lib.signals import on_tcp_receive, on_client_close
 
 class Client:
 
-    def __init__(self, connection: ClientConnection):
+    def __init__(
+        self, connection: ClientConnection, request_interface_status: Optional[Callable[[], Awaitable[None]]] = None
+    ):
         """Initialises a network client.
 
         Args:
@@ -19,6 +21,8 @@ class Client:
         self.__logger: logging.Logger = logging.getLogger("__main__." + __name__)
         self.__connection: ClientConnection = connection
         self.__is_active: bool = False
+        self.__authorized = False
+        self.__request_interface_status = request_interface_status
         self.__address: str = connection.writer.get_extra_info('peername')
         self.__received_packets: List[bytearray] = []
 
@@ -37,9 +41,13 @@ class Client:
             await self.stop()
             return
 
-        await self.__handle_packets()
-
-        await self.stop()
+        self.__authorized = True
+        try:
+            if self.__request_interface_status is not None:
+                await self.__request_interface_status()
+            await self.__handle_packets()
+        finally:
+            await self.stop()
 
     async def stop(self) -> None:
         """Stops receiving data and disconnects from the client.
@@ -49,6 +57,7 @@ class Client:
             return
 
         self.__is_active = False
+        self.__authorized = False
         self.__logger.info("Closing client connection for %s", self.address())
         self.__connection.writer.close()
         await self.__connection.writer.wait_closed()
@@ -62,7 +71,7 @@ class Client:
             data (bytearray): The data to be sent.
         """
 
-        if not self.is_active():
+        if not self.is_active() or not self.__authorized:
             return
 
         if data in self.__received_packets:
@@ -74,7 +83,6 @@ class Client:
 
     def is_active(self) -> bool:
         """Returns whether the client is active for communication.
-        If applicable, this also means that the client is authenticated.
 
         Returns:
             bool: Whether the client is active for communication.
