@@ -10,7 +10,11 @@ from velbustcp.lib.signals import on_tcp_receive, on_client_close
 class Client:
 
     def __init__(
-        self, connection: ClientConnection, request_interface_status: Optional[Callable[[], Awaitable[None]]] = None
+        self,
+        connection: ClientConnection,
+        request_interface_status: Optional[Callable[[], Awaitable[None]]] = None,
+        *,
+        request_temperatures: Optional[Callable[[], Awaitable[None]]] = None,
     ):
         """Initialises a network client.
 
@@ -23,6 +27,7 @@ class Client:
         self.__is_active: bool = False
         self.__authorized = False
         self.__request_interface_status = request_interface_status
+        self.__request_temperatures = request_temperatures
         self.__address: str = connection.writer.get_extra_info('peername')
         self.__received_packets: List[bytearray] = []
 
@@ -45,6 +50,8 @@ class Client:
         try:
             if self.__request_interface_status is not None:
                 await self.__request_interface_status()
+            if self.__request_temperatures is not None:
+                await self.__request_temperatures()
             await self.__handle_packets()
         finally:
             await self.stop()

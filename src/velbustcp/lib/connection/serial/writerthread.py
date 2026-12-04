@@ -38,10 +38,15 @@ class WriterThread:
         last_send_time = loop.time()
 
         try:
-            while self.alive:
+            while True:
                 async with self.__buffer_condition:
                     # Wait until there is data in the buffer and the thread is unlocked
-                    await self.__buffer_condition.wait_for(lambda: self.__send_buffer and not self.__locked)
+                    await self.__buffer_condition.wait_for(
+                        lambda: not self.alive or (self.__send_buffer and not self.__locked)
+                    )
+                    stopping = not self.alive
+                    if stopping:
+                        break
 
                 # Get the next packet to send
                 packet, relay = self.__send_buffer.popleft()
@@ -52,6 +57,8 @@ class WriterThread:
                     await asyncio.sleep(consts.SEND_DELAY - delta_time)
 
                 async with self.__serial_lock:
+                    if not self.alive:
+                        break
                     try:
                         if self.__logger.isEnabledFor(logging.DEBUG):
                             self.__logger.debug("[BUS OUT] %s", " ".join(hex(x) for x in packet))

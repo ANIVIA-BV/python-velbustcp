@@ -1,6 +1,9 @@
 import asyncio
-import serial_asyncio_fast
+from contextlib import suppress
 import logging
+
+import serial_asyncio_fast
+
 from velbustcp.lib import consts
 from velbustcp.lib.packet.handlers.busstatus import BusStatus
 from velbustcp.lib.packet.packetparser import PacketParser
@@ -59,18 +62,28 @@ class Bus:
         )
         self.__connected = True
 
-        self.__writer = WriterThread(self.__transport)
+        writer = self.__writer = WriterThread(self.__transport)
         self.__logger.info("Serial connection active on port %s", self.__port)
 
-        await self.__writer.run()
+        if not self.__options.temperature_addresses:
+            await writer.run()
+            return
+
+        poll_task = asyncio.create_task(self.__poll_temperatures(writer))
+        try:
+            await writer.run()
+        finally:
+            poll_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await poll_task
 
     async def stop(self):
         """Stops the serial communication if the serial connection is active."""
+        self.__do_reconnect = False
         if not self.is_active():
             return
 
         self.__logger.info("Stopping serial connection")
-        self.__do_reconnect = False
         self.__connected = False
 
         if self.__transport:
@@ -86,10 +99,24 @@ class Bus:
 
     async def request_interface_status(self) -> None:
         """Ask the serial interface for its current bus status without echoing the request."""
+        await self.__queue_read_request(consts.PRIORITY_HIGH, 0x00, consts.COMMAND_INTERFACE_STATUS_REQUEST)
+
+    async def request_temperatures(self) -> None:
+        """Ask the configured modules for a reading without changing their reporting settings."""
+        for address in self.__options.temperature_addresses:
+            await self.__queue_read_request(consts.PRIORITY_LOW, address, consts.COMMAND_SENSOR_TEMPERATURE_REQUEST)
+
+    async def __poll_temperatures(self, writer: WriterThread) -> None:
+        """Start each serial session with a reading and refresh it periodically."""
+        while writer.alive:
+            await self.request_temperatures()
+            await asyncio.sleep(self.__options.temperature_interval_seconds)
+
+    async def __queue_read_request(self, priority: int, address: int, command: int) -> None:
         if not self.is_active():
             return
 
-        packet = bytearray([consts.STX, consts.PRIORITY_HIGH, 0x00, 0x01, consts.COMMAND_INTERFACE_STATUS_REQUEST])
+        packet = bytearray([consts.STX, priority, address, 0x01, command])
         packet.extend([PacketParser.checksum(packet), consts.ETX])
         await self.__writer.queue(packet, relay=False)
 
@@ -111,4 +138,5 @@ class Bus:
         await self.ensure()
 
     def handle_on_bus_fault(self, sender, **kwargs):
-        asyncio.create_task(self.on_reconnection())
+        if self.__do_reconnect and self.is_active():
+            asyncio.create_task(self.on_reconnection())

@@ -11,7 +11,11 @@ from velbustcp.lib.signals import on_client_close
 class Network:
 
     def __init__(
-        self, options: NetworkSettings, request_interface_status: Optional[Callable[[], Awaitable[None]]] = None
+        self,
+        options: NetworkSettings,
+        request_interface_status: Optional[Callable[[], Awaitable[None]]] = None,
+        *,
+        request_temperatures: Optional[Callable[[], Awaitable[None]]] = None,
     ):
         """Initialises a TCP network.
 
@@ -23,6 +27,7 @@ class Network:
         self.__clients: List[Client] = []
         self.__options: NetworkSettings = options
         self.__request_interface_status = request_interface_status
+        self.__request_temperatures = request_temperatures
         self.__context: Optional[ssl.SSLContext] = None
         self.__server: Optional[asyncio.AbstractServer] = None
         self.__is_active: bool = False  # New field to track server state
@@ -96,7 +101,11 @@ class Network:
         request_status = None
         if self.__options.request_interface_status and self.__options.relay:
             request_status = self.__request_interface_status
-        client = Client(connection, request_status)
+        client = Client(
+            connection,
+            request_status,
+            request_temperatures=self.__request_temperatures if self.__options.relay else None,
+        )
         self.__clients.append(client)
         await client.start()
 

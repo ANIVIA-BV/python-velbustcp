@@ -29,7 +29,11 @@ class Main():
         network_manager = NetworkManager()
         from velbustcp.lib.settings.settings import network_settings
         for connection in network_settings:
-            network = Network(options=connection, request_interface_status=bus.request_interface_status)
+            network = Network(
+                options=connection,
+                request_interface_status=bus.request_interface_status,
+                request_temperatures=bus.request_temperatures,
+            )
             network_manager.add_network(network)
 
         self.__bridge = Bridge(bus, network_manager)

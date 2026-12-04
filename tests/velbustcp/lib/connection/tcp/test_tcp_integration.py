@@ -62,9 +62,13 @@ async def start_listener(monkeypatch):
 
     monkeypatch.setattr(asyncio, "start_server", open_listener)
 
-    async def start(options=None, request_interface_status=None):
+    async def start(options=None, request_interface_status=None, *, request_temperatures=None):
         settings = NetworkSettings.parse({"host": "127.0.0.1", "port": 0, **(options or {})})
-        network = Network(settings, request_interface_status=request_interface_status)
+        network = Network(
+            settings,
+            request_interface_status=request_interface_status,
+            request_temperatures=request_temperatures,
+        )
         task = asyncio.create_task(network.start())
         listeners.append((network, task))
         address = await asyncio.wait_for(ready.get(), TIMEOUT)
@@ -177,6 +181,32 @@ async def test_bad_authentication_closes_socket_without_publishing_packets(start
             assert await asyncio.wait_for(reader.read(1), TIMEOUT) == b""
     assert packets.empty()
     assert not requested.is_set()
+
+
+@pytest.mark.parametrize(("relay", "key", "expected"), [
+    (True, b"wrong-key", False),
+    (False, b"test-key", False),
+    (True, b"test-key", True),
+])
+async def test_temperature_request_requires_an_authorized_relay_client(start_listener, relay, key, expected):
+    requested = asyncio.Event()
+
+    async def request_temperatures():
+        requested.set()
+        await network.send(bytearray(BUS_ACTIVE))
+
+    network, address = await start_listener(
+        {"relay": relay, "auth": True, "auth_key": "test-key"},
+        request_temperatures=request_temperatures,
+    )
+    async with connect(address) as (reader, writer):
+        await send(writer, key)
+        if expected:
+            await receive(reader, BUS_ACTIVE)
+        else:
+            writer.write_eof()
+            assert await asyncio.wait_for(reader.read(), TIMEOUT) == b""
+        assert requested.is_set() == expected
 
 
 async def test_fragmented_frame_and_invalid_frame_recovery(start_listener):
