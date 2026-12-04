@@ -57,7 +57,11 @@ async def test_interface_status_after_authorization(mocker, listener_options, re
 
     mocker.patch("serial_asyncio_fast.create_serial_connection", side_effect=open_serial)
     mocker.patch("asyncio.start_server", side_effect=open_server)
-    serial_options = SerialSettings.parse({"autodiscover": False, "port": "simulated"})
+    serial_options = SerialSettings.parse({
+        "autodiscover": False,
+        "port": "simulated",
+        "temperature_polling": {"autodiscover": False},
+    })
     options = NetworkSettings.parse({
         "host": "127.0.0.1",
         "port": 0,

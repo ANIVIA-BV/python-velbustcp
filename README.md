@@ -11,14 +11,15 @@ relays the actual response. This option is disabled by default.
 
 ## Temperature polling
 
-To refresh temperature readings in Home Assistant, add `temperature_polling`
-to the `serial` section of your settings file:
+The bridge automatically discovers temperature modules and refreshes their
+readings every five minutes. No `temperature_polling` section is required.
+To change the interval, add this to your settings file:
 
 ```json
 {
   "serial": {
     "temperature_polling": {
-      "interval_seconds": 300
+      "interval_seconds": 600
     }
   }
 }
@@ -39,8 +40,8 @@ example to include a module type that the bridge does not yet recognize.
 The bridge refreshes known readings when a relay client connects and is
 authorized, and at the configured interval. Keep `"relay": true` on the TCP
 connection used by Home Assistant. The requests leave setpoints and automatic
-reporting settings untouched. Polling is disabled unless discovery is enabled
-or addresses are supplied. The default interval is five minutes.
+reporting settings untouched. To disable temperature polling, set
+`"temperature_polling": {"autodiscover": false}` under `serial` and omit `addresses`.
 
 ## Docker image
 

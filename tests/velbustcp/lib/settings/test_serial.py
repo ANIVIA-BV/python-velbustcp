@@ -7,7 +7,7 @@ def test_defaults():
 
     settings = SerialSettings()
     assert settings.autodiscover
-    assert not settings.temperature_autodiscover
+    assert settings.temperature_autodiscover
     assert not settings.port
     assert settings.temperature_addresses == ()
     assert settings.temperature_interval_seconds == 300
@@ -44,12 +44,19 @@ def test_temperature_polling_uses_default_interval():
     assert settings.temperature_interval_seconds == 300
 
 
-def test_temperature_autodiscovery_does_not_require_addresses():
-    settings = SerialSettings.parse({"autodiscover": False, "temperature_polling": {}})
+@pytest.mark.parametrize("overrides", [{}, {"temperature_polling": {}}])
+def test_temperature_autodiscovery_does_not_require_addresses(overrides):
+    settings = SerialSettings.parse({"autodiscover": False, **overrides})
     assert not settings.autodiscover
     assert settings.temperature_autodiscover
     assert settings.temperature_addresses == ()
     assert settings.temperature_interval_seconds == 300
+
+
+def test_temperature_polling_can_be_disabled():
+    settings = SerialSettings.parse({"temperature_polling": {"autodiscover": False}})
+    assert not settings.temperature_autodiscover
+    assert settings.temperature_addresses == ()
 
 
 def test_temperature_autodiscovery_can_include_manual_addresses():

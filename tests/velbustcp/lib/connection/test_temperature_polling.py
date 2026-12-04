@@ -132,10 +132,10 @@ async def test_discovers_temperature_modules_and_only_scans_once(mocker, monkeyp
     mocker.patch("serial_asyncio_fast.create_serial_connection", side_effect=open_serial)
     monkeypatch.setattr(consts, "TEMPERATURE_DISCOVERY_SCAN_DELAY", 0)
     monkeypatch.setattr(consts, "SEND_DELAY", 0)
+    monkeypatch.setattr(SerialSettings, "temperature_interval_seconds", 1)
     bus = Bus(SerialSettings.parse({
         "autodiscover": False,
         "port": "simulated",
-        "temperature_polling": {"interval_seconds": 1},
     }))
     relayed = mocker.Mock()
     with on_bus_send.connected_to(relayed):
